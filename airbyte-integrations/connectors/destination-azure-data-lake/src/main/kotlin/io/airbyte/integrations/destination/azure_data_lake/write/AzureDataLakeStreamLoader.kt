@@ -25,6 +25,26 @@ import org.apache.iceberg.types.Types
 
 private val logger = KotlinLogging.logger {}
 
+/**
+ * The staging branch outlives the sync and replaces main at the end of the next one, so a commit
+ * made on main in between (a compaction) is lost unless staging picks it up first. Iceberg refuses
+ * the fast-forward when staging has commits main lacks, which keeps the rows of a sync that died
+ * before promoting them.
+ */
+internal fun prepareStagingBranch(table: Table, stagingBranchName: String, mainBranchName: String) {
+    if (!table.refs().containsKey(stagingBranchName)) {
+        logger.info { "Creating branch '$stagingBranchName' on ${table.name()}." }
+        table.manageSnapshots().createBranch(stagingBranchName).commit()
+        return
+    }
+    if (!table.refs().containsKey(mainBranchName)) return
+    try {
+        table.manageSnapshots().fastForwardBranch(stagingBranchName, mainBranchName).commit()
+    } catch (e: IllegalArgumentException) {
+        logger.warn(e) { "Keeping '$stagingBranchName' of ${table.name()} as it is." }
+    }
+}
+
 @SuppressFBWarnings("NP_NONNULL_PARAM_VIOLATION", justification = "Kotlin async continuation")
 class AzureDataLakeStreamLoader(
     private val icebergConfiguration: AzureDataLakeConfiguration,
@@ -179,16 +199,7 @@ class AzureDataLakeStreamLoader(
             "Final target schema has ${targetSchema.identifierFieldIds().size} identifier fields: ${targetSchema.identifierFieldIds()}"
         }
 
-        try {
-            logger.info {
-                "maybe creating branch $stagingBranchName for stream ${stream.mappedDescriptor}"
-            }
-            table.manageSnapshots().createBranch(stagingBranchName).commit()
-        } catch (e: IllegalArgumentException) {
-            logger.info {
-                "branch $stagingBranchName already exists for stream ${stream.mappedDescriptor}"
-            }
-        }
+        prepareStagingBranch(table, stagingBranchName, mainBranchName)
 
         val state =
             AzureDataLakeStreamState(
