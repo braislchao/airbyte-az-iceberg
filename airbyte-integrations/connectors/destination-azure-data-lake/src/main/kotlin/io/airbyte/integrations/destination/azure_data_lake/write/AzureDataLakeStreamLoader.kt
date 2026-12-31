@@ -99,13 +99,7 @@ class AzureDataLakeStreamLoader(
                         ?: originalName
 
                 if (mappedName != originalName) {
-                    Types.NestedField.of(
-                        field.fieldId(),
-                        field.isOptional,
-                        mappedName,
-                        field.type(),
-                        field.doc()
-                    )
+                    Types.NestedField.from(field).withName(mappedName).build()
                 } else {
                     field
                 }

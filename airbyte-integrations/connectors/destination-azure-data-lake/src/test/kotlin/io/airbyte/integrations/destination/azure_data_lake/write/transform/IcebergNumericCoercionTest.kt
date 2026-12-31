@@ -31,7 +31,7 @@ class IcebergNumericCoercionTest {
         val converted = converter.convert(coerceIntegersForIcebergType(value, type), type) as List<*>
 
         assertEquals(listOf(1.0, 2.5), converted)
-        converted.forEach { assertEquals(java.lang.Double::class.java, it!!.javaClass) }
+        converted.forEach { assertEquals(Double::class.javaObjectType, it!!.javaClass) }
     }
 
     @Test
