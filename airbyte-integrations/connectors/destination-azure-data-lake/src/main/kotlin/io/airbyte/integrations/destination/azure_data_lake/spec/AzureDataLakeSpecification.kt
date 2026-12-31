@@ -96,7 +96,7 @@ class AzureDataLakeSpecification : ConfigurationSpecification() {
         val catalogConfig =
             when (catalogType) {
                 is RestCatalogSpec -> {
-                    val spec = catalogType as RestCatalogSpec
+                    val spec = catalogType
                     RestCatalogConfiguration(
                         serverUri = spec.serverUri,
                         warehouse = spec.warehouse,
